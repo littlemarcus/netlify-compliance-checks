@@ -1,0 +1,16 @@
+[build]
+  publish = "site"
+
+[[plugins]]
+  package = "./netlify/plugins/compliance-checks"
+
+  [plugins.inputs]
+  enforce = true
+  standard = "WCAG2AA"
+  requiredHeaders = [
+    "Content-Security-Policy: frame-ancestors",
+    "Strict-Transport-Security: max-age=31536000",
+    "X-Content-Type-Options: nosniff",
+    "Referrer-Policy",
+    "Permissions-Policy",
+  ]

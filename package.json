@@ -1,0 +1,10 @@
+{
+  "name": "netlify-compliance-checks",
+  "private": true,
+  "type": "module",
+  "description": "Block Netlify deploys on accessibility and security-header failures",
+  "devDependencies": {
+    "pa11y": "^10.0.0",
+    "puppeteer": "^25.19.0"
+  }
+}

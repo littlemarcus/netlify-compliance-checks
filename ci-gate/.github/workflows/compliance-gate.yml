@@ -1,0 +1,70 @@
+name: compliance-gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PATHS: ${{ vars.COMPLIANCE_PATHS || '/' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: YOUR_ORG/compliance-workflows
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Wait for Deploy Preview
+        id: preview
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for i in $(seq 1 60); do
+            deploy=$(curl -fsS -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
+              "https://api.netlify.com/api/v1/sites/$SITE_ID/deploys?per_page=50" \
+              | jq -c --arg sha "$SHA" '[.[] | select(.commit_ref == $sha and .context == "deploy-preview")][0]') || deploy=""
+            state=$(echo "$deploy" | jq -r '.state // empty')
+            echo "attempt $i: state=${state:-not found}"
+            if [ "$state" = "ready" ]; then
+              echo "url=$(echo "$deploy" | jq -r '.deploy_ssl_url')" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$state" = "error" ]; then echo "Deploy Preview failed"; exit 1; fi
+            sleep 20
+          done
+          echo "Timed out waiting for the Deploy Preview"; exit 1
+
+      - name: Check security headers
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          read -r -a paths <<< "$PATHS"
+          node scripts/check-headers.mjs "$PREVIEW_URL" "${paths[@]}"
+
+      - name: Check accessibility
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          read -r -a paths <<< "$PATHS"
+          jq --arg base "$PREVIEW_URL" '.urls = ($ARGS.positional | map($base + .))' \
+            scripts/.pa11yci.json --args "${paths[@]}" > pa11yci.run.json
+          status=0
+          npx --yes pa11y-ci@5 --config pa11yci.run.json --json > pa11y-report.json || status=$?
+          jq '.results' pa11y-report.json
+          exit $status
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compliance-report
+          path: pa11y-report.json

@@ -1,0 +1,14 @@
+name: compliance-checks
+inputs:
+  - name: enforce
+    description: Fail the build when a check fails.
+    default: true
+  - name: standard
+    description: pa11y standard (WCAG2A, WCAG2AA, WCAG2AAA).
+    default: WCAG2AA
+  - name: requiredHeaders
+    description: '"Name" or "Name: text the value must contain".'
+    default: []
+  - name: ignorePaths
+    description: HTML files to skip, relative to the publish directory.
+    default: []

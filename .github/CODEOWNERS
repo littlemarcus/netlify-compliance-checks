@@ -1,0 +1,5 @@
+/netlify.toml       @YOUR_ORG/security
+/netlify/plugins/   @YOUR_ORG/security
+/package.json       @YOUR_ORG/security
+/package-lock.json  @YOUR_ORG/security
+/.github/           @YOUR_ORG/security
